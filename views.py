@@ -109,7 +109,14 @@ class DashboardView(BaseView):
             widget.destroy()
 
         # schedules sorted ascending by date
-        schedules = sorted(self.data_manager.schedules, key=lambda s: s.date)
+        from datetime import datetime
+        def safe_date_parse(date_str):
+            try:
+                return datetime.strptime(date_str, "%Y-%m-%d")
+            except ValueError:
+                return datetime.min
+                
+        schedules = sorted(self.data_manager.schedules, key=lambda s: safe_date_parse(s.date))
         total_scheds = len(schedules)
         max_page = max(0, (total_scheds - 1) // self.sched_per_page)
         
@@ -348,7 +355,14 @@ class ScheduleView(BaseView):
             lbl.grid(row=0, column=col, padx=10, pady=5, sticky="w")
 
         # Sort the schedules by Date before enumerating
-        schedules = sorted(self.data_manager.schedules, key=lambda s: s.date)
+        from datetime import datetime
+        def safe_date_parse(date_str):
+            try:
+                return datetime.strptime(date_str, "%Y-%m-%d")
+            except ValueError:
+                return datetime.min
+
+        schedules = sorted(self.data_manager.schedules, key=lambda s: safe_date_parse(s.date))
         members_map = {m.id: m.name for m in self.data_manager.get_all_members()}
         
         for row, sched in enumerate(reversed(schedules), start=1):
@@ -387,9 +401,16 @@ class ScheduleView(BaseView):
             if not filepath:
                 return
                 
+            from datetime import datetime
+            def safe_date_parse(date_str):
+                try:
+                    return datetime.strptime(date_str, "%Y-%m-%d")
+                except ValueError:
+                    return datetime.min
+                    
             members_map = {m.id: m.name for m in self.data_manager.get_all_members()}
             timeline = self.data_manager.config.get("timeline", {})
-            schedules = sorted(self.data_manager.schedules, key=lambda s: s.date)
+            schedules = sorted(self.data_manager.schedules, key=lambda s: safe_date_parse(s.date))
             
             data = []
             row_ctx = {"idx": 1}
@@ -534,39 +555,41 @@ class ScheduleView(BaseView):
             
             for role, mem_or_list in suggestions.items():
                 if role in role_vars:
-                    # It's a single member for standard roles
-                    member_str = f"{mem_or_list.name} ({mem_or_list.email})"
+                    if mem_or_list:
+                        member_str = f"{mem_or_list.name} ({mem_or_list.email})"
+                    else:
+                        member_str = "None"
                     role_vars[role]["var"].set(member_str)
                 elif role == "Speaker":
-                    for i, mem in enumerate(mem_or_list):
-                        if i < len(speaker_rows):
+                    for i in range(len(speaker_rows)):
+                        if i < len(mem_or_list):
+                            mem = mem_or_list[i]
                             sp_str = f"{mem.name} ({mem.email})"
                             speaker_rows[i]["var"].set(sp_str)
+                        else:
+                            speaker_rows[i]["var"].set("None")
                 elif role == "Evaluator":
-                    for i, mem in enumerate(mem_or_list):
-                        if i < len(speaker_rows):
+                    for i in range(len(speaker_rows)):
+                        if i < len(mem_or_list):
+                            mem = mem_or_list[i]
                             if mem:
                                 ev_str = f"{mem.name} ({mem.email})"
                                 speaker_rows[i]["eval_var"].set(ev_str)
                             else:
                                 speaker_rows[i]["eval_var"].set("None")
+                        else:
+                            speaker_rows[i]["eval_var"].set("None")
                 elif role == "Backup Speaker":
-                    for i, mem in enumerate(mem_or_list):
-                        if i < len(backup_rows):
+                    for i in range(len(backup_rows)):
+                        if i < len(mem_or_list):
+                            mem = mem_or_list[i]
                             bk_str = f"{mem.name} ({mem.email})"
                             backup_rows[i]["var"].set(bk_str)
+                        else:
+                            backup_rows[i]["var"].set("None")
 
         btn_suggest = ctk.CTkButton(top_frame, text="Auto-Suggest Roles", command=auto_suggest, fg_color="#3498db", hover_color="#2980b9")
         btn_suggest.grid(row=0, column=2, padx=(10, 0), pady=10, sticky="e")
-
-        search_frame = ctk.CTkFrame(dialog, fg_color="transparent")
-        search_frame.grid(row=1, column=0, columnspan=2, sticky="ew", padx=20, pady=(0, 10))
-        search_frame.grid_columnconfigure(1, weight=1)
-        
-        ctk.CTkLabel(search_frame, text="Quick Search (Find Member):").grid(row=0, column=0, padx=(0, 10))
-        search_var = ctk.StringVar()
-        search_entry = ctk.CTkEntry(search_frame, textvariable=search_var, placeholder_text="Type part of name to filter dropdowns...")
-        search_entry.grid(row=0, column=1, sticky="ew")
 
         # Build dictionary to lookup members by formatted string easily
         members = self.data_manager.get_all_members()
@@ -574,16 +597,6 @@ class ScheduleView(BaseView):
         base_member_options = ["None"] + [f"{m.name} ({m.email})" for m in active_members]
         member_lookup_str = {f"{m.name} ({m.email})": m.id for m in members}
         member_lookup_id_to_str = {m.id: f"{m.name} ({m.email})" for m in members}
-
-        all_cbox_widgets = []
-        
-        def filter_comboboxes(*args):
-            query = search_var.get().lower()
-            filtered = [opt for opt in base_member_options if query in opt.lower()]
-            for cb in all_cbox_widgets:
-                cb.configure(values=filtered)
-
-        search_var.trace_add("write", filter_comboboxes)
 
         # Scrollable area for Roles
         roles_frame = ctk.CTkScrollableFrame(dialog)
@@ -604,7 +617,6 @@ class ScheduleView(BaseView):
             var = ctk.StringVar(value=default_val)
             cb = ctk.CTkOptionMenu(roles_frame, values=base_member_options, variable=var)
             cb.grid(row=idx, column=1, padx=10, pady=10, sticky="ew")
-            all_cbox_widgets.append(cb)
             
             role_vars[role] = dict(var=var, cbox=cb)
             idx += 1
@@ -629,7 +641,6 @@ class ScheduleView(BaseView):
             var = ctk.StringVar(value=default_val)
             cb = ctk.CTkOptionMenu(speakers_container, values=base_member_options, variable=var, width=150)
             cb.grid(row=r_idx, column=1, padx=5, pady=5, sticky="ew")
-            all_cbox_widgets.append(cb)
             
             ctk.CTkLabel(speakers_container, text=f"Evaluator:").grid(row=r_idx, column=2, padx=5, pady=5, sticky="e")
             
@@ -637,7 +648,6 @@ class ScheduleView(BaseView):
             eval_var = ctk.StringVar(value=eval_default)
             eval_cb = ctk.CTkOptionMenu(speakers_container, values=base_member_options, variable=eval_var, width=150)
             eval_cb.grid(row=r_idx, column=3, padx=5, pady=5, sticky="ew")
-            all_cbox_widgets.append(eval_cb)
             
             pass_var = ctk.BooleanVar(value=passed)
             chk = ctk.CTkCheckBox(speakers_container, text="Passed", variable=pass_var)
@@ -677,7 +687,6 @@ class ScheduleView(BaseView):
             var = ctk.StringVar(value=default_val)
             cb = ctk.CTkOptionMenu(backup_container, values=base_member_options, variable=var)
             cb.grid(row=r_idx, column=1, padx=10, pady=5, sticky="ew")
-            all_cbox_widgets.append(cb)
             
             backup_rows.append({"var": var, "cbox": cb})
 
@@ -726,6 +735,25 @@ class ScheduleView(BaseView):
                 if m_id:
                     assigned_backups.append(m_id)
                 
+            import tkinter.messagebox as messagebox
+            all_selected_ids = []
+            for role, m_id in assigned_roles.items():
+                if m_id: all_selected_ids.append(m_id)
+            for sp in assigned_speakers:
+                if sp["member_id"]: all_selected_ids.append(sp["member_id"])
+                if sp["evaluator_id"]: all_selected_ids.append(sp["evaluator_id"])
+            for b_id in assigned_backups:
+                if b_id: all_selected_ids.append(b_id)
+                
+            has_duplicates = len(all_selected_ids) != len(set(all_selected_ids))
+            if has_duplicates:
+                proceed = messagebox.askyesno(
+                    "Duplicate Members Found",
+                    "A member has been assigned to multiple roles in this session.\n\nAre you sure you want to proceed?"
+                )
+                if not proceed:
+                    return
+
             if schedule:
                 self.data_manager.update_schedule(schedule.id, date, assigned_roles, assigned_speakers, assigned_backups)
             else:
@@ -741,12 +769,6 @@ class ScheduleView(BaseView):
 
         btn_save = ctk.CTkButton(dialog, text="Save Session", command=save, fg_color="#2aa152", hover_color="#1d7a3d")
         btn_save.grid(row=3, column=0, columnspan=2, pady=30)
-
-        btn_frame = ctk.CTkFrame(dialog, fg_color="transparent")
-        btn_frame.grid(row=2, column=0, columnspan=2, pady=20)
-        
-        btn_save = ctk.CTkButton(btn_frame, text="Save Session", command=save)
-        btn_save.pack(side="left", padx=10)
 
 class NotesView(BaseView):
     def setup_ui(self):

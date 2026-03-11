@@ -4,3 +4,7 @@ venv
 .env
 *.xlsx
 *.json
+build
+dist
+test_data
+*.spec

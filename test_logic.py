@@ -1,5 +1,5 @@
 import os
-from data_manager import DataManager, STANDARD_ROLES
+from data_manager import DataManager
 
 def test_logic():
     print("Testing DataManager Logic...")
@@ -28,7 +28,13 @@ def test_logic():
     suggestions = dm.suggest_roles()
     print("Suggestions (before any schedule):")
     for r, m in suggestions.items():
-        print(f"  {r}: {m.name} ({m.role_counts[r]} times)")
+        if isinstance(m, list):
+            names = ", ".join([im.name if im else 'None' for im in m])
+            print(f"  {r}: {names}")
+        elif m:
+            print(f"  {r}: {m.name} ({m.role_counts.get(r, 0)} times)")
+        else:
+            print(f"  {r}: None")
     
     # Assign some roles and save
     new_schedule_roles = {
@@ -48,7 +54,13 @@ def test_logic():
     suggestions2 = dm.suggest_roles()
     print("\nSuggestions (after schedule):")
     for r, m in suggestions2.items():
-        print(f"  {r}: {m.name} ({m.role_counts[r]} times)")
+        if isinstance(m, list):
+            names = ", ".join([im.name if im else 'None' for im in m])
+            print(f"  {r}: {names}")
+        elif m:
+            print(f"  {r}: {m.name} ({m.role_counts.get(r, 0)} times)")
+        else:
+            print(f"  {r}: None")
         
     print("\nAll logic tests printed successfully.")
 

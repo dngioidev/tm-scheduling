@@ -411,7 +411,7 @@ class DataManager:
 
         # 4. Assign Backup Speakers
         bak_list = []
-        bak_candidates = [m for m in active_members if m.id not in assigned_members]
+        bak_candidates = [m for m in active_members if m.id not in assigned_members and m.project_level < 10]
         bak_candidates = sorted(bak_candidates, key=lambda m: (m.role_counts.get("Backup Speaker", 0), random.random()))
         
         for member in bak_candidates:
@@ -419,6 +419,14 @@ class DataManager:
             assigned_members.add(member.id)
             if len(bak_list) >= num_backup:
                 break
+
+        # Fallback if constrained
+        while len(bak_list) < num_backup:
+            fallback = [m for m in active_members if m.id not in assigned_members and m.project_level < 10]
+            if not fallback: break
+            member = random.choice(fallback)
+            bak_list.append(member)
+            assigned_members.add(member.id)
                 
         suggestions["Backup Speaker"] = bak_list
         return suggestions
