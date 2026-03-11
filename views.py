@@ -172,7 +172,7 @@ class DashboardView(BaseView):
                         passed = " (Passed)" if sp.get("passed") else ""
                         if m_id and m_id in members_map:
                             m = members_map[m_id]
-                            name_txt = f"{m.name} (P{m.project_level}){passed}".strip()
+                            name_txt = f"{m.name} (P{m.project_level + 1}){passed}".strip()
                 elif role_type == "evaluator":
                     if spk_idx < len(s.speakers):
                         sp = s.speakers[spk_idx]
@@ -184,7 +184,7 @@ class DashboardView(BaseView):
                         m_id = s.backup_speakers[spk_idx]
                         if m_id and m_id in members_map:
                             m = members_map[m_id]
-                            name_txt = f"{m.name} (P{m.project_level})"
+                            name_txt = f"{m.name} (P{m.project_level + 1})"
                 
                 ctk.CTkLabel(self.timetable_frame, text=name_txt).grid(row=r_idx, column=col, padx=10, pady=2, sticky="w")
                 
@@ -445,7 +445,7 @@ class ScheduleView(BaseView):
                             passed = " (Passed)" if sp.get("passed") else ""
                             if m_id and m_id in members_map:
                                 m = members_map[m_id]
-                                row[s.date] = f"{m.name} (P{m.project_level}){passed}".strip()
+                                row[s.date] = f"{m.name} (P{m.project_level + 1}){passed}".strip()
                             else:
                                 row[s.date] = ""
                         else:
@@ -462,7 +462,7 @@ class ScheduleView(BaseView):
                             m_id = s.backup_speakers[spk_idx]
                             if m_id and m_id in members_map:
                                 m = members_map[m_id]
-                                row[s.date] = f"{m.name} (P{m.project_level})"
+                                row[s.date] = f"{m.name} (P{m.project_level + 1})"
                             else:
                                 row[s.date] = ""
                         else:
