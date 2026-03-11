@@ -133,7 +133,7 @@ class DashboardView(BaseView):
         end_idx = start_idx + self.sched_per_page
         page_items = schedules[start_idx:end_idx]
         
-        members_map = {m.id: m.name for m in self.data_manager.get_all_members()}
+        members_map = {m.id: m for m in self.data_manager.get_all_members()}
         timeline = self.data_manager.config.get("timeline", {})
         
         # Grid Headers
@@ -163,22 +163,28 @@ class DashboardView(BaseView):
                 name_txt = ""
                 if role_type == "standard":
                     m_id = s.roles.get(role_key)
-                    name_txt = members_map.get(m_id, "") if m_id else ""
+                    if m_id and m_id in members_map:
+                        name_txt = members_map[m_id].name
                 elif role_type == "speaker":
                     if spk_idx < len(s.speakers):
                         sp = s.speakers[spk_idx]
                         m_id = sp.get("member_id")
                         passed = " (Passed)" if sp.get("passed") else ""
-                        name_txt = (members_map.get(m_id, "") + passed).strip() if m_id else ""
+                        if m_id and m_id in members_map:
+                            m = members_map[m_id]
+                            name_txt = f"{m.name} (P{m.project_level}){passed}".strip()
                 elif role_type == "evaluator":
                     if spk_idx < len(s.speakers):
                         sp = s.speakers[spk_idx]
                         e_id = sp.get("evaluator_id")
-                        name_txt = members_map.get(e_id, "") if e_id else ""
+                        if e_id and e_id in members_map:
+                            name_txt = members_map[e_id].name
                 elif role_type == "backup":
                     if hasattr(s, 'backup_speakers') and spk_idx < len(s.backup_speakers):
                         m_id = s.backup_speakers[spk_idx]
-                        name_txt = members_map.get(m_id, "") if m_id else ""
+                        if m_id and m_id in members_map:
+                            m = members_map[m_id]
+                            name_txt = f"{m.name} (P{m.project_level})"
                 
                 ctk.CTkLabel(self.timetable_frame, text=name_txt).grid(row=r_idx, column=col, padx=10, pady=2, sticky="w")
                 
@@ -408,7 +414,7 @@ class ScheduleView(BaseView):
                 except ValueError:
                     return datetime.min
                     
-            members_map = {m.id: m.name for m in self.data_manager.get_all_members()}
+            members_map = {m.id: m for m in self.data_manager.get_all_members()}
             timeline = self.data_manager.config.get("timeline", {})
             schedules = sorted(self.data_manager.schedules, key=lambda s: safe_date_parse(s.date))
             
@@ -431,26 +437,34 @@ class ScheduleView(BaseView):
                 for s in schedules:
                     if role_type == "standard":
                         m_id = s.roles.get(role_key)
-                        row[s.date] = members_map.get(m_id, "") if m_id else ""
+                        row[s.date] = members_map[m_id].name if m_id and m_id in members_map else ""
                     elif role_type == "speaker":
                         if spk_idx < len(s.speakers):
                             sp = s.speakers[spk_idx]
                             m_id = sp.get("member_id")
                             passed = " (Passed)" if sp.get("passed") else ""
-                            row[s.date] = (members_map.get(m_id, "") + passed).strip() if m_id else ""
+                            if m_id and m_id in members_map:
+                                m = members_map[m_id]
+                                row[s.date] = f"{m.name} (P{m.project_level}){passed}".strip()
+                            else:
+                                row[s.date] = ""
                         else:
                             row[s.date] = ""
                     elif role_type == "evaluator":
                         if spk_idx < len(s.speakers):
                             sp = s.speakers[spk_idx]
                             e_id = sp.get("evaluator_id")
-                            row[s.date] = members_map.get(e_id, "") if e_id else ""
+                            row[s.date] = members_map[e_id].name if e_id and e_id in members_map else ""
                         else:
                             row[s.date] = ""
                     elif role_type == "backup":
                         if hasattr(s, 'backup_speakers') and spk_idx < len(s.backup_speakers):
                             m_id = s.backup_speakers[spk_idx]
-                            row[s.date] = members_map.get(m_id, "") if m_id else ""
+                            if m_id and m_id in members_map:
+                                m = members_map[m_id]
+                                row[s.date] = f"{m.name} (P{m.project_level})"
+                            else:
+                                row[s.date] = ""
                         else:
                             row[s.date] = ""
                 data.append(row)
